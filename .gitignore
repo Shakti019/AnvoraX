@@ -1,0 +1,63 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### AnvoraX local state ###
+# The file-backed H2 database — real user rows, never a build artefact.
+backend/data/
+*.mv.db
+*.trace.db
+
+### Secrets ###
+# The only place credentials live on a dev machine. The .example template beside
+# it IS tracked; the real file must never be.
+backend/src/main/resources/application-local.properties
+.env
+.env.local
+!.env.example
+frontend/.env.local
+
+### Uploaded media ###
+# Local storage provider writes here. User content, not source.
+backend/storage/
+seed/.state.json
+
+### Node / Next ###
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+### Deployment ###
+caddy_data/
+caddy_config/

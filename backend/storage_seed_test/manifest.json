@@ -1,0 +1,20 @@
+[
+    {
+        "url":  "https://download.sample-videos.com/video123/mp4/720/big_buck_bunny_720p_1mb.mp4",
+        "file":  "C:\\Users\\shakti singh\\OneDrive\\Desktop\\demo\\backend\\storage_seed_test\\videos\\video_001.mp4",
+        "size":  11,
+        "kind":  "video"
+    },
+    {
+        "url":  "https://download.sample-videos.com/video123/mp4/240/big_buck_bunny_240p_1mb.mp4",
+        "file":  "C:\\Users\\shakti singh\\OneDrive\\Desktop\\demo\\backend\\storage_seed_test\\shorts\\short_001.mp4",
+        "size":  11,
+        "kind":  "short"
+    },
+    {
+        "url":  "https://picsum.photos/seed/1/1280/720",
+        "file":  "C:\\Users\\shakti singh\\OneDrive\\Desktop\\demo\\backend\\storage_seed_test\\images\\image_001.jpg",
+        "size":  176260,
+        "kind":  "image"
+    }
+]

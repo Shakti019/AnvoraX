@@ -1,0 +1,13 @@
+# Template for application-local.properties (which is gitignored).
+#
+#   cp application-local.properties.example application-local.properties
+#
+# Then fill in both values. The app refuses to start without them, on purpose —
+# see the comments in application.properties.
+
+# MongoDB Atlas connection string. Percent-encode any special character in the
+# password: # → %23, @ → %40, / → %2F, : → %3A.
+spring.data.mongodb.uri=mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/?retryWrites=true&w=majority
+
+# Base64 signing key, 512 bits or more:  openssl rand -base64 64 | tr -d '\n'
+anvorax.jwt.secret=REPLACE_WITH_A_GENERATED_KEY
