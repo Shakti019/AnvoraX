@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { reportError } from "@/lib/errors";
 import { compact } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { CreatorAnalytics, PlatformAnalytics } from "@/lib/types";
@@ -26,13 +27,22 @@ export function AnalyticsPanel() {
     api
       .creatorAnalytics()
       .then(setMine)
-      .catch(() => setMine(null))
+      .catch((cause) => {
+        reportError("creator analytics", cause);
+        setMine(null);
+      })
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
     if (!isStaff) return;
-    api.platformAnalytics().then(setPlatform).catch(() => setPlatform(null));
+    api
+      .platformAnalytics()
+      .then(setPlatform)
+      .catch((cause) => {
+        reportError("platform analytics", cause);
+        setPlatform(null);
+      });
   }, [isStaff]);
 
   const peak = Math.max(1, ...(mine?.topSignals ?? []).map((signal) => signal.value));

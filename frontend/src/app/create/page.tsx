@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Alert, Avatar, Button } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import {
   DEFAULT_EDITS,
   FILTERS,
@@ -86,7 +87,7 @@ export default function CreatePage() {
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
-    api.uploadLimits().then(setLimits).catch(() => undefined);
+    api.uploadLimits().then(setLimits).catch((cause) => reportError("upload limits", cause));
   }, []);
 
   // Object URLs are a finite resource; release them when the draft goes away.
@@ -298,7 +299,8 @@ export default function CreatePage() {
       }
       reset();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not publish — please try again.");
+      reportError("publish", cause);
+      setError(messageOf(cause, "Could not publish — please try again."));
     } finally {
       setBusy(false);
       setProgress(null);

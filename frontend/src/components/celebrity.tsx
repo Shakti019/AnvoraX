@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { reportError } from "@/lib/errors";
 import { compact, timeAgo } from "@/lib/format";
 import type { CelebrityBadge, CelebrityBoard } from "@/lib/types";
 import { Avatar } from "./ui";
@@ -55,7 +56,10 @@ export function CelebritySpotlight({ compactMode = false }: { compactMode?: bool
       api
         .celebrityBoard()
         .then((next) => live && setBoard(next))
-        .catch(() => live && setFailed(true));
+        .catch((cause) => {
+          reportError("celebrity board", cause);
+          if (live) setFailed(true);
+        });
     void load();
     // The crown can change between two refreshes of a page nobody reloaded, so
     // the spotlight polls on the same cadence the server rescores at.

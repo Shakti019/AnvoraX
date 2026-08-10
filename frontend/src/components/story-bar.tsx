@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { StoryReel, StoryResponse } from "@/lib/types";
-import { Avatar, Button } from "./ui";
+import { Alert, Avatar, Button } from "./ui";
 
 export function StoryBar({ embedded = false }: { embedded?: boolean }) {
   const { me, mode } = useSession();
@@ -16,10 +17,23 @@ export function StoryBar({ embedded = false }: { embedded?: boolean }) {
   const [composing, setComposing] = useState(false);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = () => {
-    api.storyReels().then(setReels).catch(() => setReels([]));
-    api.myStories().then(setMine).catch(() => setMine([]));
+    api
+      .storyReels()
+      .then(setReels)
+      .catch((cause) => {
+        reportError("story reels", cause);
+        setReels([]);
+      });
+    api
+      .myStories()
+      .then(setMine)
+      .catch((cause) => {
+        reportError("my stories", cause);
+        setMine([]);
+      });
   };
 
   useEffect(load, []);
@@ -30,18 +44,24 @@ export function StoryBar({ embedded = false }: { embedded?: boolean }) {
     if (!viewing) return;
     const frame = viewing.reel.stories[viewing.index];
     if (frame && !frame.own) {
-      api.markStorySeen(frame.id).catch(() => undefined);
+      api.markStorySeen(frame.id).catch((cause) => reportError("mark story seen", cause));
     }
   }, [viewing]);
 
   const post = async () => {
     if (!caption.trim() || busy) return;
     setBusy(true);
+    setError(null);
     try {
       await api.createStory({ caption: caption.trim(), visibility: "PUBLIC" });
       setCaption("");
       setComposing(false);
       load();
+    } catch (cause) {
+      // Without this the composer just stops looking busy and the caption is
+      // still sitting there, as if the user had never pressed Share.
+      reportError("create story", cause);
+      setError(messageOf(cause, "Could not post that story."));
     } finally {
       setBusy(false);
     }
@@ -106,6 +126,8 @@ export function StoryBar({ embedded = false }: { embedded?: boolean }) {
           </Link>
         </div>
       ) : null}
+
+      {error ? <Alert>{error}</Alert> : null}
 
       {viewing && current ? (
         <div className="overlay-root" role="presentation" onClick={() => setViewing(null)}>

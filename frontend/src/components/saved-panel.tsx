@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import type { BookmarkResponse } from "@/lib/types";
-import { Button, Empty, Loading } from "./ui";
+import { Alert, Button, Empty, Loading } from "./ui";
 
 /**
  * Saved items.
@@ -18,23 +19,47 @@ export function SavedPanel() {
   const [active, setActive] = useState<string | null>(null);
   const [items, setItems] = useState<BookmarkResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.bookmarkCollections().then(setCollections).catch(() => setCollections([]));
+    api
+      .bookmarkCollections()
+      .then(setCollections)
+      .catch((cause) => {
+        // Only the filter chips: the list below still loads without them.
+        reportError("bookmark collections", cause);
+        setCollections([]);
+      });
   }, []);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     api
       .bookmarks(active ?? undefined)
       .then((result) => setItems(result.content))
-      .catch(() => setItems([]))
+      .catch((cause) => {
+        // An empty list and a failed request look identical on screen, and one
+        // of them means the user's saved items are still there.
+        reportError("bookmarks", cause);
+        setItems([]);
+        setError(messageOf(cause, "Could not load your saved items."));
+      })
       .finally(() => setLoading(false));
   }, [active]);
 
   const remove = async (item: BookmarkResponse) => {
+    const previous = items;
     setItems((existing) => existing.filter((row) => row.id !== item.id));
-    await api.removeBookmark(item.contentType, item.contentId).catch(() => undefined);
+    try {
+      await api.removeBookmark(item.contentType, item.contentId);
+    } catch (cause) {
+      // The row is still bookmarked server-side; leaving it hidden would only
+      // resurrect it on the next visit with no explanation.
+      reportError("remove bookmark", cause);
+      setItems(previous);
+      setError(messageOf(cause, "Could not remove that item."));
+    }
   };
 
   return (
@@ -65,6 +90,7 @@ export function SavedPanel() {
         </div>
       ) : null}
 
+      {error ? <Alert>{error}</Alert> : null}
       {loading ? <Loading rows={3} /> : null}
 
       <div className="list">

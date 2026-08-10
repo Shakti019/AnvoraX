@@ -14,7 +14,15 @@ public class BusinessException extends RuntimeException {
 	private final String code;
 
 	public BusinessException(HttpStatus status, String code, String message) {
-		super(message);
+		this(status, code, message, null);
+	}
+
+	/**
+	 * The message reaches the client; the cause never does, but it is what makes
+	 * a report of "STORAGE_WRITE_FAILED" diagnosable from the logs.
+	 */
+	public BusinessException(HttpStatus status, String code, String message, Throwable cause) {
+		super(message, cause);
 		this.status = status;
 		this.code = code;
 	}

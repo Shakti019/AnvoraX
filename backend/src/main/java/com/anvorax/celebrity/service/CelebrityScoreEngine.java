@@ -316,7 +316,7 @@ public class CelebrityScoreEngine {
 				log.debug("Purged {} expired celebrity signals", removed);
 			}
 		} catch (RuntimeException ex) {
-			log.warn("Celebrity signal purge failed: {}", ex.toString());
+			log.warn("Celebrity signal purge failed", ex);
 		}
 	}
 

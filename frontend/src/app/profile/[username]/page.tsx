@@ -6,10 +6,12 @@ import { AnalyticsPanel } from "@/components/analytics-panel";
 import { CelebrityMark } from "@/components/celebrity";
 import { DeleteButton } from "@/components/owner-actions";
 import { PostCard } from "@/components/post-card";
+import { ProfileEditor } from "@/components/profile-editor";
 import { SavedPanel } from "@/components/saved-panel";
 import { Shell } from "@/components/shell";
 import { Avatar, Button, Empty, Loading, Stat, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { compact } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { CreatorProfile, FollowUser, PostResponse, ShortResponse, VideoResponse } from "@/lib/types";
@@ -30,6 +32,7 @@ function ProfileBody() {
   const [followers, setFollowers] = useState<FollowUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,22 +40,31 @@ function ProfileBody() {
     api
       .profile(username)
       .then(setProfile)
-      .catch(() => setError("No such creator"))
+      .catch((cause) => {
+        // A 404 really is "no such creator"; anything else is our failure and
+        // must not be reported as the profile not existing.
+        reportError("profile", cause);
+        setError(messageOf(cause, "No such creator"));
+      })
       .finally(() => setLoading(false));
   }, [username]);
 
   const loadTab = useCallback(
     (which: Tab) => {
+      const failed = (what: string) => (cause: unknown) => {
+        reportError(`profile ${what}`, cause);
+        setError(messageOf(cause, `Could not load ${what}.`));
+      };
       if (which === "posts" || which === "photos")
-        api.postsBy(username).then((r) => setPosts(r.content)).catch(() => setPosts([]));
-      if (which === "videos") api.videosBy(username).then((r) => setVideos(r.content)).catch(() => setVideos([]));
+        api.postsBy(username).then((r) => setPosts(r.content)).catch(failed("posts"));
+      if (which === "videos") api.videosBy(username).then((r) => setVideos(r.content)).catch(failed("videos"));
       if (which === "shorts")
         api
           .shortsFollowing()
           .then((r) => setShorts(r.content.filter((clip) => clip.author?.handle === username)))
-          .catch(() => setShorts([]));
+          .catch(failed("shorts"));
       if (which === "followers")
-        api.followers(username).then((r) => setFollowers(r.content)).catch(() => setFollowers([]));
+        api.followers(username).then((r) => setFollowers(r.content)).catch(failed("followers"));
     },
     [username],
   );

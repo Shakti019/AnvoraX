@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, tokens } from "@/lib/api";
+import { reportError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { IdentitySwitcher } from "./identity-switcher";
 import { Avatar, Loading } from "./ui";
@@ -57,7 +58,7 @@ export function Shell({
       api
         .unreadCount()
         .then((result) => !cancelled && setUnread(result.unread))
-        .catch(() => undefined);
+        .catch((cause) => reportError("unread count", cause));
       // The inbox badge counts unread messages, which the API only exposes per
       // conversation — so the sum is computed here rather than round-tripped.
       api
@@ -66,7 +67,7 @@ export function Shell({
           if (cancelled) return;
           setInboxUnread(result.content.reduce((total, thread) => total + thread.unreadCount, 0));
         })
-        .catch(() => undefined);
+        .catch((cause) => reportError("inbox unread count", cause));
     };
     poll();
     const timer = setInterval(poll, 45_000);
@@ -102,7 +103,8 @@ export function Shell({
 
   const signOut = async () => {
     const refresh = tokens.refresh();
-    if (refresh) await api.logout(refresh).catch(() => undefined);
+    // Best effort: a failed revoke must not keep the user signed in locally.
+    if (refresh) await api.logout(refresh).catch((cause) => reportError("refresh token revoke", cause));
     tokens.clear();
     router.replace("/login");
   };

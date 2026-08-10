@@ -149,9 +149,15 @@ public class CloudinaryStorageService implements StorageService {
 			HttpURLConnection connection = openConnection("https://api.cloudinary.com/v1_1/%s/%s/destroy".formatted(
 					properties.cloudName(), asset.resourceType()), "POST");
 			writeForm(connection, withSignature(params), null);
-			readBody(connection, true);
+			// A destroy Cloudinary refuses leaves an orphaned asset behind. The caller
+			// cannot act on that, but an operator reading the log can.
+			int status = connection.getResponseCode();
+			String body = readBody(connection, true);
+			if (status < 200 || status >= 400) {
+				log.warn("Cloudinary refused to delete asset {} (HTTP {}): {}", key, status, body);
+			}
 		} catch (IOException ex) {
-			log.warn("Could not delete Cloudinary asset {}: {}", key, ex.getMessage());
+			log.warn("Could not delete Cloudinary asset {}", key, ex);
 		}
 	}
 
@@ -164,6 +170,9 @@ public class CloudinaryStorageService implements StorageService {
 			int status = connection.getResponseCode();
 			return status >= 200 && status < 400;
 		} catch (IOException ex) {
+			// Unreachable is not the same as absent, and this method can only say
+			// "no" — so the difference has to survive in the log.
+			log.warn("Could not check whether Cloudinary asset {} exists", key, ex);
 			return false;
 		} finally {
 			if (connection != null) connection.disconnect();
@@ -190,7 +199,7 @@ public class CloudinaryStorageService implements StorageService {
 			return readBody(connection, false);
 		} catch (IOException ex) {
 			throw new BusinessException(HttpStatus.BAD_GATEWAY, "CLOUDINARY_UPLOAD_FAILED",
-					"Could not upload media to Cloudinary");
+					"Could not upload media to Cloudinary", ex);
 		}
 	}
 
@@ -210,8 +219,9 @@ public class CloudinaryStorageService implements StorageService {
 			if (error.error() != null && StringUtils.hasText(error.error().message())) {
 				message = error.error().message();
 			}
-		} catch (Exception ignored) {
+		} catch (Exception ex) {
 			// Fall back to the raw body when Cloudinary changes its error shape.
+			log.debug("Cloudinary error body was not in the documented shape: {}", body, ex);
 		}
 		throw new BusinessException(HttpStatus.BAD_GATEWAY, "CLOUDINARY_REQUEST_FAILED", message);
 	}
@@ -221,7 +231,7 @@ public class CloudinaryStorageService implements StorageService {
 			return objectMapper.readValue(body, UploadResponse.class);
 		} catch (Exception ex) {
 			throw new BusinessException(HttpStatus.BAD_GATEWAY, "CLOUDINARY_RESPONSE_INVALID",
-					"Cloudinary returned an unexpected upload response");
+					"Cloudinary returned an unexpected upload response", ex);
 		}
 	}
 
@@ -319,7 +329,11 @@ public class CloudinaryStorageService implements StorageService {
 		if (parts.length != 5 || !"cloudinary".equals(parts[0])) {
 			throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_STORAGE_KEY", "Invalid storage key");
 		}
-		return new CloudinaryAsset(parts[1], Integer.parseInt(parts[2]), parts[3], parts[4]);
+		try {
+			return new CloudinaryAsset(parts[1], Integer.parseInt(parts[2]), parts[3], parts[4]);
+		} catch (NumberFormatException ex) {
+			throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_STORAGE_KEY", "Invalid storage key", ex);
+		}
 	}
 
 	private String resourceType(MediaItem.Kind kind) {

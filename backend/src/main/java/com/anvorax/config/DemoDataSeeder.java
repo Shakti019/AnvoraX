@@ -146,7 +146,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		            // try to locate a thumbnail in the seed thumbs folder next to videos
 		            thumbKey = storeSeedFile(seedVideos.get(i), "thumb");
 		        } catch (Exception ex) {
-		            log.warn("Failed importing seed video {}: {}", seedVideos.get(i), ex.getMessage());
+		            log.warn("Failed importing seed video {}", seedVideos.get(i), ex);
 		        }
 		    }
 		    videos.add(Video.builder()
@@ -189,7 +189,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		            videoKey = storeSeedFile(seedShorts.get(i), "short");
 		            thumbKey = storeSeedFile(seedShorts.get(i), "short-thumb");
 		        } catch (Exception ex) {
-		            log.warn("Failed importing seed short {}: {}", seedShorts.get(i), ex.getMessage());
+		            log.warn("Failed importing seed short {}", seedShorts.get(i), ex);
 		        }
 		    }
 		    shorts.add(Short.builder()
@@ -239,7 +239,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 						key = storeSeedFile(image, "media");
 						url = publicBaseUrl + "/" + key;
 					} catch (Exception ex) {
-						log.warn("Failed importing seed image {}: {}", image, ex.getMessage());
+						log.warn("Failed importing seed image {}", image, ex);
 					}
 				}
 				media.add(MediaItem.builder()
@@ -289,7 +289,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 			try (Stream<Path> stream = Files.list(dir)) {
 				return stream.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
 			} catch (IOException e) {
-				log.warn("Could not list seed files in {}: {}", dir, e.getMessage());
+				log.warn("Could not list seed files in {}", dir, e);
 				return List.of();
 			}
 		}

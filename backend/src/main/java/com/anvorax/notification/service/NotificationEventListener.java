@@ -168,8 +168,9 @@ public class NotificationEventListener {
 		try {
 			action.run();
 		} catch (RuntimeException ex) {
-			// A failed notification must never surface as a failed user action.
-			log.warn("Notification delivery failed: {}", ex.toString());
+			// A failed notification must never surface as a failed user action, but a
+			// silently undelivered inbox is a bug — so it is logged with its stack.
+			log.warn("Notification delivery failed", ex);
 		}
 	}
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { compact } from "@/lib/format";
 import type { ChannelCard, CommunityCard } from "@/lib/types";
 import { Button, Empty, Loading } from "./ui";
@@ -21,8 +22,15 @@ export function CommunitiesPanel() {
     setLoading(true);
     api
       .communities()
-      .then((result) => setCommunities(result.content))
-      .catch(() => setCommunities([]))
+      .then((result) => {
+        setCommunities(result.content);
+        setError(null);
+      })
+      .catch((cause) => {
+        reportError("communities", cause);
+        setCommunities([]);
+        setError(messageOf(cause, "Could not load communities."));
+      })
       .finally(() => setLoading(false));
   };
 
@@ -32,8 +40,15 @@ export function CommunitiesPanel() {
     const next = open === community.slug ? null : community.slug;
     setOpen(next);
     if (next && !channels[next]) {
-      const list = await api.communityChannels(next).catch(() => []);
-      setChannels((existing) => ({ ...existing, [next]: list }));
+      try {
+        const list = await api.communityChannels(next);
+        setChannels((existing) => ({ ...existing, [next]: list }));
+      } catch (cause) {
+        // Leaving `channels[next]` unset keeps the retry available on the next
+        // expand rather than caching "this space has no channels".
+        reportError("community channels", cause);
+        setError(messageOf(cause, "Could not load that community's channels."));
+      }
     }
   };
 
@@ -50,7 +65,8 @@ export function CommunitiesPanel() {
       if (joining) await api.joinCommunity(community.slug);
       else await api.leaveCommunity(community.slug);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Membership change failed");
+      reportError("community membership", cause);
+      setError(messageOf(cause, "Membership change failed"));
       load();
     }
   };
@@ -67,7 +83,8 @@ export function CommunitiesPanel() {
       setDescription("");
       setCreating(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create that community");
+      reportError("create community", cause);
+      setError(messageOf(cause, "Could not create that community"));
     }
   };
 

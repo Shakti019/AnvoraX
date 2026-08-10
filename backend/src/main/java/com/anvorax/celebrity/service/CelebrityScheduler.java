@@ -26,7 +26,7 @@ public class CelebrityScheduler {
 			celebrityService.refresh();
 		} catch (RuntimeException ex) {
 			// The previous board stays live; a failed pass must not take the crown down.
-			log.warn("Scheduled celebrity pass failed: {}", ex.toString());
+			log.warn("Scheduled celebrity pass failed", ex);
 		}
 	}
 }
