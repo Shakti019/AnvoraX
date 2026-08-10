@@ -3,6 +3,7 @@ package com.anvorax.profile.controller;
 import com.anvorax.common.dto.ApiResponse;
 import com.anvorax.common.dto.PageResponse;
 import com.anvorax.common.storage.StorageService;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.identity.service.IdentityContextResolver;
 import com.anvorax.profile.dto.CreatorProfileResponse;
 import com.anvorax.profile.dto.FollowStateResponse;
@@ -15,8 +16,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -97,14 +96,14 @@ public class ProfileController {
 	@Operation(summary = "Paged follower list")
 	public ResponseEntity<ApiResponse<PageResponse<FollowUserResponse>>> followers(@PathVariable String username,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(followService.followers(username, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(followService.followers(username, Pageables.of(page, size))));
 	}
 
 	@GetMapping("/{username}/following")
 	@Operation(summary = "Paged following list")
 	public ResponseEntity<ApiResponse<PageResponse<FollowUserResponse>>> following(@PathVariable String username,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(followService.following(username, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(followService.following(username, Pageables.of(page, size))));
 	}
 
 	@GetMapping("/me/close-friends")
@@ -127,7 +126,4 @@ public class ProfileController {
 				"Removed from close friends"));
 	}
 
-	private Pageable pageable(int page, int size) {
-		return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-	}
 }

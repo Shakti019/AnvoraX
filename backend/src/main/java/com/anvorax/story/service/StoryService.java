@@ -91,10 +91,8 @@ public class StoryService {
 				.closeFriendsOnly(Boolean.TRUE.equals(request.closeFriendsOnly()))
 				.allowReplies(request.allowReplies() == null || request.allowReplies())
 				.expiresAt(Instant.now().plus(Story.LIFETIME_HOURS, ChronoUnit.HOURS))
-				.flagged(verdict.flagged())
-				.moderationScore(verdict.score())
-				.moderationReasons(new ArrayList<>(verdict.reasons()))
 				.build();
+		verdict.applyTo(story);
 
 		Story saved = storyRepository.save(story);
 		events.publishEvent(new DomainEvents.ContentPublished(identity.actorId(), identity.displayHandle(),

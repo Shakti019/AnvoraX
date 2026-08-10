@@ -8,6 +8,7 @@ import com.anvorax.common.exception.BusinessException;
 import com.anvorax.common.exception.ResourceNotFoundException;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.common.model.Visibilities;
 import com.anvorax.common.model.Visibility;
 import com.anvorax.common.storage.StorageService;
 import com.anvorax.common.util.TextParser;
@@ -78,13 +79,11 @@ public class VideoService {
 				.tags(new ArrayList<>(normalizeTags(request.tags(), request.title(), request.description())))
 				.keywords(new ArrayList<>(TextParser.keywords(request.title() + " " + request.description())))
 				.status(VideoStatus.READY)
-				.visibility(resolveVisibility(identity, request.visibility()))
+				.visibility(Visibilities.resolve(identity, request.visibility(), "uploads"))
 				.membersOnly(Boolean.TRUE.equals(request.membersOnly()))
 				.commentsEnabled(request.commentsEnabled() == null || request.commentsEnabled())
-				.flagged(verdict.flagged())
-				.moderationScore(verdict.score())
-				.moderationReasons(new ArrayList<>(verdict.reasons()))
 				.build();
+		verdict.applyTo(video);
 
 		Video saved = videoRepository.save(video);
 		if (identity.mode() == IdentityMode.PUBLIC) {
@@ -103,10 +102,7 @@ public class VideoService {
 		audienceService.requireOwner(identity, video.getAuthor());
 
 		if (request.title() != null || request.description() != null) {
-			ModerationVerdict verdict = moderationGate.check(request.title(), request.description());
-			video.setFlagged(verdict.flagged());
-			video.setModerationScore(verdict.score());
-			video.setModerationReasons(new ArrayList<>(verdict.reasons()));
+			moderationGate.check(request.title(), request.description()).applyTo(video);
 		}
 		if (request.title() != null) {
 			video.setTitle(request.title());
@@ -124,7 +120,7 @@ public class VideoService {
 			video.setTags(new ArrayList<>(normalizeTags(request.tags(), null, null)));
 		}
 		if (request.visibility() != null) {
-			video.setVisibility(resolveVisibility(identity, request.visibility()));
+			video.setVisibility(Visibilities.resolve(identity, request.visibility(), "uploads"));
 		}
 		if (request.membersOnly() != null) {
 			video.setMembersOnly(request.membersOnly());
@@ -303,15 +299,6 @@ public class VideoService {
 			throw new BusinessException(HttpStatus.PAYMENT_REQUIRED, "MEMBERS_ONLY",
 					"Subscribe to this creator to watch this video");
 		}
-	}
-
-	private Visibility resolveVisibility(IdentityContext identity, Visibility requested) {
-		Visibility visibility = requested == null ? Visibility.PUBLIC : requested;
-		if (visibility == Visibility.FOLLOWERS && identity.mode() == IdentityMode.ANONYMOUS) {
-			throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_VISIBILITY",
-					"Anonymous uploads cannot be limited to followers");
-		}
-		return visibility;
 	}
 
 	private String normalizeCategory(String category) {

@@ -14,6 +14,7 @@ import com.anvorax.common.exception.ResourceNotFoundException;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.ContentType;
 import com.anvorax.common.util.TextParser;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.engagement.service.EngagementService;
 import com.anvorax.engagement.service.EngagementService.ViewerState;
 import com.anvorax.identity.model.IdentityContext;
@@ -79,10 +80,8 @@ public class CommentService {
 				.rootCommentId(rootId)
 				.depth(depth)
 				.mentions(new ArrayList<>(TextParser.mentions(request.text())))
-				.flagged(verdict.flagged())
-				.moderationScore(verdict.score())
-				.moderationReasons(new ArrayList<>(verdict.reasons()))
 				.build();
+		verdict.applyTo(comment);
 
 		Comment saved = commentRepository.save(comment);
 		if (rootId == null) {
@@ -106,9 +105,7 @@ public class CommentService {
 		ModerationVerdict verdict = moderationGate.check(request.text());
 		comment.setText(request.text());
 		comment.setMentions(new ArrayList<>(TextParser.mentions(request.text())));
-		comment.setFlagged(verdict.flagged());
-		comment.setModerationScore(verdict.score());
-		comment.setModerationReasons(new ArrayList<>(verdict.reasons()));
+		verdict.applyTo(comment);
 		comment.setEdited(true);
 		return toResponse(identity, commentRepository.save(comment), null, List.of());
 	}
@@ -160,8 +157,7 @@ public class CommentService {
 	 */
 	public PageResponse<CommentResponse> forContent(IdentityContext identity, ContentType targetType, String targetId,
 			SortOrder order, Pageable pageable) {
-		Pageable sorted = org.springframework.data.domain.PageRequest.of(
-				pageable.getPageNumber(), pageable.getPageSize(), order.sort());
+		Pageable sorted = Pageables.resort(pageable, order.sort());
 		Page<Comment> page = commentRepository
 				.findByTargetTypeAndTargetIdAndParentCommentIdIsNullAndDeletedFalse(targetType, targetId, sorted);
 

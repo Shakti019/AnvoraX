@@ -3,6 +3,7 @@ package com.anvorax.comment.entity;
 import com.anvorax.common.entity.BaseDocument;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.moderation.model.Moderated;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -34,7 +35,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Comment extends BaseDocument {
+public class Comment extends BaseDocument implements Moderated {
 
 	public static final int MAX_DEPTH = 5;
 

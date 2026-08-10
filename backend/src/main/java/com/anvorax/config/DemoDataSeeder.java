@@ -1,9 +1,9 @@
 package com.anvorax.config;
 
-import com.anvorax.common.model.Author;
+import com.anvorax.common.content.MediaKinds;
 import com.anvorax.common.model.MediaItem;
 import com.anvorax.common.model.Visibility;
-import com.anvorax.identity.model.IdentityMode;
+import com.anvorax.common.storage.UploadRules;
 import com.anvorax.post.entity.Post;
 import com.anvorax.post.repository.PostRepository;
 import com.anvorax.security.RoleName;
@@ -12,6 +12,7 @@ import com.anvorax.shorts.repository.ShortRepository;
 import com.anvorax.user.entity.Role;
 import com.anvorax.user.entity.User;
 import com.anvorax.user.entity.UserStatus;
+import com.anvorax.user.mapper.UserAuthors;
 import com.anvorax.user.repository.RoleRepository;
 import com.anvorax.user.repository.UserRepository;
 import com.anvorax.video.entity.Video;
@@ -29,8 +30,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -59,8 +58,6 @@ public class DemoDataSeeder implements ApplicationRunner {
 	private static final int VIDEO_COUNT = 100;
 	private static final int SHORT_COUNT = 100;
 	private static final int POST_COUNT = 100;
-
-	private static final DateTimeFormatter DATE_PREFIX = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
@@ -150,13 +147,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		        }
 		    }
 		    videos.add(Video.builder()
-			    .author(Author.builder()
-				    .actorId(author.getId().toString())
-						.mode(IdentityMode.PUBLIC)
-						.handle(author.getUsername())
-						.displayName(author.getDisplayName())
-						.avatarUrl(author.getAvatarUrl())
-						.build())
+			    .author(UserAuthors.of(author))
 						.title(title)
 						.description(description)
 						.tags(tags)
@@ -193,13 +184,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		        }
 		    }
 		    shorts.add(Short.builder()
-			    .author(Author.builder()
-				    .actorId(author.getId().toString())
-						.mode(IdentityMode.PUBLIC)
-						.handle(author.getUsername())
-						.displayName(author.getDisplayName())
-						.avatarUrl(author.getAvatarUrl())
-						.build())
+			    .author(UserAuthors.of(author))
 						.caption(caption)
 						.videoKey(videoKey)
 						.thumbnailKey(thumbKey)
@@ -253,13 +238,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 						.build());
 			}
 			    posts.add(Post.builder()
-				    .author(Author.builder()
-					    .actorId(author.getId().toString())
-							.mode(IdentityMode.PUBLIC)
-							.handle(author.getUsername())
-							.displayName(author.getDisplayName())
-							.avatarUrl(author.getAvatarUrl())
-							.build())
+				    .author(UserAuthors.of(author))
 					.title(i % 4 == 0 ? "Seeded " + label + " " + (i + 1) : null)
 					.text("Warm-start post " + (i + 1) + " from the demo network. " + label)
 					.media(media)
@@ -295,14 +274,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		}
 
 		private String storeSeedFile(Path source, String folder) throws IOException {
-			String filename = source.getFileName().toString();
-			int dot = filename.lastIndexOf('.');
-			String ext = dot == -1 ? "" : filename.substring(dot + 1);
-			String cleaned = folder == null ? "misc" : folder.replaceAll("[^a-zA-Z0-9-_]", "");
-			if (cleaned.isBlank()) cleaned = "misc";
-			String key = String.format("%s/%s/%s%s", cleaned,
-				LocalDate.now().format(DATE_PREFIX), UUID.randomUUID().toString().replace("-", ""),
-				ext.isEmpty() ? "" : "." + ext);
+			String key = UploadRules.key(folder, MediaKinds.extensionOf(source.getFileName().toString()));
 			Path destRoot = Path.of(storageRoot).toAbsolutePath().normalize();
 			Path dest = destRoot.resolve(key);
 			Files.createDirectories(dest.getParent());

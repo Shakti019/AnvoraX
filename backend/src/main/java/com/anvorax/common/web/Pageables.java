@@ -22,6 +22,11 @@ public final class Pageables {
 		return PageRequest.of(Math.max(page, 0), clamp(size), sort);
 	}
 
+	/** Keeps a caller's page window but imposes the server's own ordering. */
+	public static Pageable resort(Pageable pageable, Sort sort) {
+		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+	}
+
 	private static int clamp(int size) {
 		return Math.min(Math.max(size, 1), MAX_SIZE);
 	}

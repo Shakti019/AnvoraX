@@ -23,8 +23,13 @@ export function compact(value: number | null | undefined): string {
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
 }
 
+/**
+ * `m:ss`, or `h:mm:ss` past an hour. A browser reports a still-loading media
+ * element's duration as `NaN` or `Infinity`, which renders as `0:00`.
+ */
 export function duration(seconds: number | null | undefined): string {
-  const total = Math.max(0, Math.floor(seconds ?? 0));
+  const value = seconds ?? 0;
+  const total = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
   const m = Math.floor(total / 60);
   const s = total % 60;
   if (m < 60) return `${m}:${String(s).padStart(2, "0")}`;

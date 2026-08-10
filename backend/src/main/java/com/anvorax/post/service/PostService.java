@@ -8,6 +8,7 @@ import com.anvorax.common.exception.BusinessException;
 import com.anvorax.common.exception.ResourceNotFoundException;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.common.model.Visibilities;
 import com.anvorax.common.model.Visibility;
 import com.anvorax.common.util.TextParser;
 import com.anvorax.engagement.service.EngagementService;
@@ -62,7 +63,8 @@ public class PostService {
 		}
 
 		ModerationVerdict verdict = moderationGate.check(request.text());
-		Visibility visibility = resolveVisibility(identity, request.visibility());
+		Visibility visibility = Visibilities.resolve(identity, request.visibility(), "posts");
+		TextParser.Facets facets = TextParser.facets(request.text());
 
 		Post parent = request.replyToId() == null ? null : requirePost(request.replyToId());
 		Post reposted = request.repostOfId() == null ? null : requirePost(request.repostOfId());
@@ -72,18 +74,16 @@ public class PostService {
 				.title(blankToNull(request.title()))
 				.text(request.text())
 				.media(new ArrayList<>(mediaAssembler.fromKeys(request.mediaKeys())))
-				.hashtags(new ArrayList<>(TextParser.hashtags(request.text())))
-				.mentions(new ArrayList<>(TextParser.mentions(request.text())))
-				.keywords(new ArrayList<>(TextParser.keywords(request.text())))
+				.hashtags(facets.hashtags())
+				.mentions(facets.mentions())
+				.keywords(facets.keywords())
 				.visibility(visibility)
 				.communityId(request.communityId())
 				.channelId(request.channelId())
 				.replyToId(parent == null ? null : parent.getId())
 				.repostOfId(reposted == null ? null : reposted.getId())
-				.flagged(verdict.flagged())
-				.moderationScore(verdict.score())
-				.moderationReasons(new ArrayList<>(verdict.reasons()))
 				.build();
+		verdict.applyTo(post);
 
 		Post saved = postRepository.save(post);
 		// rootId can only be set once the document has an id of its own.
@@ -114,17 +114,16 @@ public class PostService {
 		}
 		if (request.text() != null) {
 			ModerationVerdict verdict = moderationGate.check(request.text());
+			TextParser.Facets facets = TextParser.facets(request.text());
 			post.setText(request.text());
-			post.setHashtags(new ArrayList<>(TextParser.hashtags(request.text())));
-			post.setMentions(new ArrayList<>(TextParser.mentions(request.text())));
-			post.setKeywords(new ArrayList<>(TextParser.keywords(request.text())));
-			post.setFlagged(verdict.flagged());
-			post.setModerationScore(verdict.score());
-			post.setModerationReasons(new ArrayList<>(verdict.reasons()));
+			post.setHashtags(facets.hashtags());
+			post.setMentions(facets.mentions());
+			post.setKeywords(facets.keywords());
+			verdict.applyTo(post);
 			post.setEdited(true);
 		}
 		if (request.visibility() != null) {
-			post.setVisibility(resolveVisibility(identity, request.visibility()));
+			post.setVisibility(Visibilities.resolve(identity, request.visibility(), "posts"));
 		}
 		if (request.pinned() != null) {
 			post.setPinned(request.pinned());
@@ -272,19 +271,6 @@ public class PostService {
 							ownerActorId, ContentType.POST, post.getReplyToId(), post.getId(),
 							TextParser.excerpt(post.getText(), 120))));
 		}
-	}
-
-	/**
-	 * {@code FOLLOWERS} means "the people who follow this account", which has no
-	 * meaning for a pseudonym that nobody can follow.
-	 */
-	private Visibility resolveVisibility(IdentityContext identity, Visibility requested) {
-		Visibility visibility = requested == null ? Visibility.PUBLIC : requested;
-		if (visibility == Visibility.FOLLOWERS && identity.mode() == IdentityMode.ANONYMOUS) {
-			throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_VISIBILITY",
-					"Anonymous posts cannot be limited to followers");
-		}
-		return visibility;
 	}
 
 	private String blankToNull(String value) {

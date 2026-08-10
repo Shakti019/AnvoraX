@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Alert, Avatar, Button } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
+import { duration } from "@/lib/format";
 import {
   DEFAULT_EDITS,
   FILTERS,
   cssFilter,
   cssTransform,
   formatBytes,
-  formatDuration,
   isEdited,
   kindOf,
   probeVideo,
@@ -143,7 +143,7 @@ export default function CreatePage() {
           draft.duration = probe.duration;
           draft.thumbnail = probe.thumbnail;
           if (kind === "SHORT" && probe.duration > 60) {
-            setError(`${file.name} runs ${formatDuration(probe.duration)} — a short has to be 60 seconds or less.`);
+            setError(`${file.name} runs ${duration(probe.duration)} — a short has to be 60 seconds or less.`);
             URL.revokeObjectURL(draft.url);
             continue;
           }
@@ -298,7 +298,7 @@ export default function CreatePage() {
       }
       reset();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not publish — please try again.");
+      setError(errorMessage(cause, "Could not publish — please try again."));
     } finally {
       setBusy(false);
       setProgress(null);
@@ -433,7 +433,7 @@ export default function CreatePage() {
             {current ? (
               <p className="muted stage-meta">
                 {current.file.name} · {formatBytes(current.file.size)}
-                {current.kind === "VIDEO" && current.duration ? ` · ${formatDuration(current.duration)}` : ""}
+                {current.kind === "VIDEO" && current.duration ? ` · ${duration(current.duration)}` : ""}
                 {current.thumbnail ? " · thumbnail captured" : ""}
               </p>
             ) : null}

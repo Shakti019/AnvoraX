@@ -1,6 +1,7 @@
 package com.anvorax.community.controller;
 
 import com.anvorax.common.dto.ApiResponse;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.community.model.CommunityModels;
 import com.anvorax.community.model.CommunityModels.ChannelResponse;
 import com.anvorax.community.model.CommunityModels.CommunityResponse;
@@ -14,8 +15,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
 @RestController
@@ -42,7 +40,7 @@ public class CommunityController {
 	public ResponseEntity<ApiResponse<Page<CommunityResponse>>> list(@RequestParam(required = false) String query,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(communityService.search(identity.require(), query, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(communityService.search(identity.require(), query, Pageables.of(page, size))));
 	}
 
 	@PostMapping
@@ -100,7 +98,4 @@ public class CommunityController {
 		return ResponseEntity.ok(ApiResponse.ok(communityService.leaveChannel(identity.require(), slug, channelSlug), "Left channel"));
 	}
 
-	private Pageable pageable(int page, int size) {
-		return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-	}
 }

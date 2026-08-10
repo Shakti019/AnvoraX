@@ -1,6 +1,7 @@
 package com.anvorax.search.service;
 
 import com.anvorax.comment.entity.Comment;
+import com.anvorax.common.util.TextParser;
 import com.anvorax.community.repository.CommunityChannelRepository;
 import com.anvorax.community.repository.CommunityRepository;
 import com.anvorax.common.dto.AuthorView;
@@ -34,6 +35,9 @@ import java.util.Locale;
 @Service
 @RequiredArgsConstructor
 public class SearchService {
+
+	/** How much of a hit's text the result list previews. */
+	private static final int SNIPPET_LENGTH = 140;
 
 	private final PostRepository postRepository;
 	private final VideoRepository videoRepository;
@@ -155,11 +159,7 @@ public class SearchService {
 	}
 
 	private String snippet(String text) {
-		if (text == null) {
-			return null;
-		}
-		String trimmed = text.trim();
-		return trimmed.length() <= 140 ? trimmed : trimmed.substring(0, 140);
+		return TextParser.truncate(text, SNIPPET_LENGTH);
 	}
 
 	private double score(long likes, long comments, long views, Instant createdAt) {

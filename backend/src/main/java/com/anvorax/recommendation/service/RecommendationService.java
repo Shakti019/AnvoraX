@@ -1,6 +1,7 @@
 package com.anvorax.recommendation.service;
 
 import com.anvorax.common.model.Visibility;
+import com.anvorax.common.util.TextParser;
 import com.anvorax.identity.model.IdentityContext;
 import com.anvorax.post.entity.Post;
 import com.anvorax.post.repository.PostRepository;
@@ -27,6 +28,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class RecommendationService {
+
+	/** How much of an item's text the feed card previews. */
+	private static final int SNIPPET_LENGTH = 140;
 
 	private final AudienceService audienceService;
 	private final PostRepository postRepository;
@@ -77,11 +81,7 @@ public class RecommendationService {
 	}
 
 	private String snippet(String text) {
-		if (text == null) {
-			return null;
-		}
-		String trimmed = text.trim();
-		return trimmed.length() <= 140 ? trimmed : trimmed.substring(0, 140);
+		return TextParser.truncate(text, SNIPPET_LENGTH);
 	}
 
 	private double score(long likes, long comments, long views, Instant createdAt) {

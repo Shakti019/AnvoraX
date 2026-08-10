@@ -4,6 +4,7 @@ import com.anvorax.common.entity.BaseDocument;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.MediaItem;
 import com.anvorax.common.model.Visibility;
+import com.anvorax.moderation.model.Moderated;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -35,7 +36,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Story extends BaseDocument {
+public class Story extends BaseDocument implements Moderated {
 
 	/** The product's promise: a story lives one day. */
 	public static final long LIFETIME_HOURS = 24;

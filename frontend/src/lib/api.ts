@@ -91,6 +91,15 @@ export class ApiError extends Error {
 }
 
 /**
+ * The message to show for a failed call: the server's own wording when it sent
+ * any (the moderation gate's reason, a validation message), otherwise the
+ * caller's fallback — a network failure has no message worth showing a user.
+ */
+export function errorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof ApiError ? cause.message : fallback;
+}
+
+/**
  * One in-flight refresh at a time. Without this, a page that fires six requests
  * on mount would burn six refresh tokens and five of them would lose the race.
  */

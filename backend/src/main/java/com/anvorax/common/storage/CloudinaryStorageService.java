@@ -28,12 +28,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -47,17 +43,9 @@ import java.util.UUID;
 @Slf4j
 public class CloudinaryStorageService implements StorageService {
 
-	private static final DateTimeFormatter DATE_PREFIX = DateTimeFormatter.ofPattern("yyyy/MM/dd");
-
-	private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
-			"exe", "dll", "bat", "cmd", "sh", "jar", "com", "scr", "msi", "ps1");
-
 	private final CloudinaryProperties properties;
 	private final ObjectMapper objectMapper;
-	private final long maxBytes;
-	private final long maxImageBytes;
-	private final long maxVideoBytes;
-	private final long maxAudioBytes;
+	private final UploadRules.SizeLimits limits;
 
 	public CloudinaryStorageService(
 			CloudinaryProperties properties,
@@ -68,10 +56,7 @@ public class CloudinaryStorageService implements StorageService {
 			@Value("${anvorax.storage.max-audio-bytes:52428800}") long maxAudioBytes) {
 		this.properties = properties;
 		this.objectMapper = objectMapper;
-		this.maxBytes = maxBytes;
-		this.maxImageBytes = maxImageBytes;
-		this.maxVideoBytes = maxVideoBytes;
-		this.maxAudioBytes = maxAudioBytes;
+		this.limits = new UploadRules.SizeLimits(maxBytes, maxImageBytes, maxVideoBytes, maxAudioBytes);
 	}
 
 	@PostConstruct
@@ -86,38 +71,16 @@ public class CloudinaryStorageService implements StorageService {
 
 	@Override
 	public long maxBytesFor(MediaItem.Kind kind) {
-		return switch (kind) {
-			case IMAGE -> Math.min(maxImageBytes, maxBytes);
-			case VIDEO -> Math.min(maxVideoBytes, maxBytes);
-			case AUDIO -> Math.min(maxAudioBytes, maxBytes);
-			default -> maxBytes;
-		};
+		return limits.maxBytesFor(kind);
 	}
 
 	@Override
 	public String store(MultipartFile file, String folder) {
-		if (file == null || file.isEmpty()) {
-			throw new BusinessException(HttpStatus.BAD_REQUEST, "EMPTY_FILE", "Uploaded file is empty");
-		}
-		String extension = MediaKinds.extensionOf(file.getOriginalFilename());
-		if (BLOCKED_EXTENSIONS.contains(extension)) {
-			throw new BusinessException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "BLOCKED_FILE_TYPE",
-					"Files of type ." + extension + " are not accepted");
-		}
+		UploadRules.validate(file, limits);
 
-		MediaItem.Kind kind = MediaKinds.of(file.getOriginalFilename());
-		long limit = maxBytesFor(kind);
-		if (file.getSize() > limit) {
-			throw new BusinessException(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE",
-					"%s files are limited to %d MB — this one is %d MB".formatted(
-							kind.name().toLowerCase(Locale.ROOT),
-							limit / (1024 * 1024),
-							Math.max(1, file.getSize() / (1024 * 1024))));
-		}
-
-		String resourceType = resourceType(kind);
+		String resourceType = resourceType(MediaKinds.of(file.getOriginalFilename()));
 		String publicId = UUID.randomUUID().toString().replace("-", "");
-		String uploadFolder = "%s/%s".formatted(sanitiseFolder(folder), LocalDate.now().format(DATE_PREFIX));
+		String uploadFolder = "%s/%s".formatted(UploadRules.sanitiseFolderPath(folder), UploadRules.datePath());
 		Map<String, String> signed = new TreeMap<>();
 		signed.put("folder", uploadFolder);
 		signed.put("public_id", publicId);
@@ -328,11 +291,6 @@ public class CloudinaryStorageService implements StorageService {
 			case VIDEO, AUDIO -> "video";
 			default -> "raw";
 		};
-	}
-
-	private String sanitiseFolder(String folder) {
-		String cleaned = folder == null ? "" : folder.replaceAll("[^a-zA-Z0-9-_/]", "");
-		return cleaned.isBlank() ? "misc" : cleaned;
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
