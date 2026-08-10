@@ -4,6 +4,7 @@ import com.anvorax.common.content.ContentIndex;
 import com.anvorax.common.dto.ApiResponse;
 import com.anvorax.common.dto.PageResponse;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.engagement.dto.BookmarkRequest;
 import com.anvorax.engagement.dto.BookmarkResponse;
 import com.anvorax.engagement.dto.EngagementStateResponse;
@@ -14,7 +15,6 @@ import com.anvorax.security.AnvoraXUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -94,7 +94,7 @@ public class EngagementController {
 			@RequestParam(defaultValue = "20") int size) {
 		ContentType type = contentType == null ? null : ContentIndex.parse(contentType);
 		return ResponseEntity.ok(ApiResponse.ok(engagementService.bookmarks(principal.getId(), type,
-				PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)))));
+				Pageables.of(page, size))));
 	}
 
 	@GetMapping("/bookmarks/collections")

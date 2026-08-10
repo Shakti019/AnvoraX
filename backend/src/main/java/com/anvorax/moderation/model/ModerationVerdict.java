@@ -1,5 +1,6 @@
 package com.anvorax.moderation.model;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -18,5 +19,16 @@ public record ModerationVerdict(ModerationAction action, double score, List<Stri
 
 	public boolean flagged() {
 		return action == ModerationAction.FLAG;
+	}
+
+	/**
+	 * Stamps this verdict onto a content document. The reasons are copied because
+	 * the verdict's list is immutable and the document's is mutated on edit.
+	 */
+	public <T extends Moderated> T applyTo(T content) {
+		content.setFlagged(flagged());
+		content.setModerationScore(score());
+		content.setModerationReasons(new ArrayList<>(reasons()));
+		return content;
 	}
 }

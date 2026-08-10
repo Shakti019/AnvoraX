@@ -3,6 +3,7 @@ package com.anvorax.video.entity;
 import com.anvorax.common.entity.BaseDocument;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.Visibility;
+import com.anvorax.moderation.model.Moderated;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -31,7 +32,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Video extends BaseDocument {
+public class Video extends BaseDocument implements Moderated {
 
 	private Author author;
 

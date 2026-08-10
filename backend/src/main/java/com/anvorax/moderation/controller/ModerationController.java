@@ -2,6 +2,7 @@ package com.anvorax.moderation.controller;
 
 import com.anvorax.common.dto.ApiResponse;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.identity.service.IdentityContextResolver;
 import com.anvorax.moderation.model.ModerationModels.CreateReportRequest;
 import com.anvorax.moderation.model.ModerationModels.DeAnonymizeRequest;
@@ -15,8 +16,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
 @RestController
@@ -47,7 +45,7 @@ public class ModerationController {
 	@Operation(summary = "Open reports awaiting review")
 	public ResponseEntity<ApiResponse<Page<ReviewQueueEntry>>> queue(@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(moderationService.queue(pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(moderationService.queue(Pageables.of(page, size))));
 	}
 
 	@PostMapping("/reports/{reportId}/resolve")
@@ -69,10 +67,7 @@ public class ModerationController {
 			@RequestParam String targetId,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(moderationService.reportsByTarget(targetType, targetId, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(moderationService.reportsByTarget(targetType, targetId, Pageables.of(page, size))));
 	}
 
-	private Pageable pageable(int page, int size) {
-		return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-	}
 }

@@ -6,6 +6,7 @@ import com.anvorax.chat.dto.CreateConversationRequest;
 import com.anvorax.chat.dto.SendMessageRequest;
 import com.anvorax.chat.service.ChatService;
 import com.anvorax.common.dto.ApiResponse;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.identity.service.IdentityContextResolver;
 import com.anvorax.security.AnvoraXUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,8 +14,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,7 +42,7 @@ public class ChatController {
 			@RequestParam(required = false) String query,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(chatService.listConversations(identity.require(), pageable(page, size), query)));
+		return ResponseEntity.ok(ApiResponse.ok(chatService.listConversations(identity.require(), Pageables.of(page, size), query)));
 	}
 
 	@PostMapping("/conversations")
@@ -64,7 +63,7 @@ public class ChatController {
 			@RequestParam(required = false) Instant before,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "50") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(chatService.listMessages(identity.require(), conversationId, before, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(chatService.listMessages(identity.require(), conversationId, before, Pageables.of(page, size))));
 	}
 
 	@PostMapping("/conversations/{conversationId}/messages")
@@ -85,10 +84,7 @@ public class ChatController {
 	public ResponseEntity<ApiResponse<Page<ConversationResponse>>> search(@RequestParam String query,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
-		return ResponseEntity.ok(ApiResponse.ok(chatService.searchConversations(identity.require(), query, pageable(page, size))));
+		return ResponseEntity.ok(ApiResponse.ok(chatService.searchConversations(identity.require(), query, Pageables.of(page, size))));
 	}
 
-	private Pageable pageable(int page, int size) {
-		return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-	}
 }

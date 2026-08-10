@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { formatBytes, kindOf } from "@/lib/media";
 import { useSession } from "@/lib/session";
 import type { PostResponse, UploadLimits, Visibility } from "@/lib/types";
@@ -73,7 +73,7 @@ export function Composer({ onPosted }: { onPosted: (post: PostResponse) => void 
         })),
       ]);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Upload failed");
+      setError(errorMessage(cause, "Upload failed"));
     } finally {
       setBusy(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -95,7 +95,7 @@ export function Composer({ onPosted }: { onPosted: (post: PostResponse) => void 
       setAttachments([]);
     } catch (cause) {
       // The moderation gate answers 422 CONTENT_BLOCKED; surface its reason verbatim.
-      setError(cause instanceof ApiError ? cause.message : "Could not publish");
+      setError(errorMessage(cause, "Could not publish"));
     } finally {
       setBusy(false);
     }

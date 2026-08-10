@@ -1,5 +1,6 @@
 package com.anvorax.common.util;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,19 @@ public final class TextParser {
 	}
 
 	/**
+	 * The three token lists every text-bearing document stores, as mutable copies
+	 * ready to hand to a builder or a setter.
+	 */
+	public record Facets(List<String> hashtags, List<String> mentions, List<String> keywords) {
+	}
+
+	/** Tokenizes once for callers that need all three lists — a post, a short, a comment. */
+	public static Facets facets(String text) {
+		return new Facets(new ArrayList<>(hashtags(text)), new ArrayList<>(mentions(text)),
+				new ArrayList<>(keywords(text)));
+	}
+
+	/**
 	 * Folds a caller-supplied tag into the exact form {@link #hashtags} stores, so
 	 * {@code /hashtag/AnvoraX}, {@code /hashtag/#anvorax} and {@code /hashtag/anvorax}
 	 * all hit the same index entry.
@@ -72,6 +86,18 @@ public final class TextParser {
 			return collapsed;
 		}
 		return collapsed.substring(0, Math.max(maxLength - 1, 0)).trim() + "…";
+	}
+
+	/**
+	 * Hard cut to {@code maxLength} characters with no ellipsis — for the plain
+	 * previews search hits and feed items carry.
+	 */
+	public static String truncate(String text, int maxLength) {
+		if (text == null) {
+			return null;
+		}
+		String trimmed = text.trim();
+		return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
 	}
 
 	/** Escapes a user string so it can be used safely inside a regex query. */

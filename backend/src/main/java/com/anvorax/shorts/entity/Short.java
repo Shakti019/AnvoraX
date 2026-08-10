@@ -3,6 +3,7 @@ package com.anvorax.shorts.entity;
 import com.anvorax.common.entity.BaseDocument;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.Visibility;
+import com.anvorax.moderation.model.Moderated;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -37,7 +38,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Short extends BaseDocument {
+public class Short extends BaseDocument implements Moderated {
 
 	/** Shorts longer than this are rejected at the service boundary. */
 	public static final int MAX_DURATION_SECONDS = 180;

@@ -8,9 +8,11 @@ import com.anvorax.common.exception.BusinessException;
 import com.anvorax.common.exception.ResourceNotFoundException;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.ContentType;
+import com.anvorax.common.model.Visibilities;
 import com.anvorax.common.model.Visibility;
 import com.anvorax.common.storage.StorageService;
 import com.anvorax.common.util.TextParser;
+import com.anvorax.common.web.Pageables;
 import com.anvorax.engagement.service.EngagementService;
 import com.anvorax.engagement.service.EngagementService.ViewerState;
 import com.anvorax.identity.model.IdentityContext;
@@ -37,7 +39,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,6 +76,7 @@ public class ShortService {
 		ModerationVerdict verdict = moderationGate.check(request.caption());
 
 		String caption = request.caption() == null ? "" : request.caption();
+		TextParser.Facets facets = TextParser.facets(caption);
 		Short clip = Short.builder()
 				.author(Author.from(identity))
 				.caption(caption)
@@ -82,19 +84,17 @@ public class ShortService {
 				.thumbnailKey(request.thumbnailKey())
 				.duration(request.duration())
 				.sizeBytes(request.sizeBytes())
-				.hashtags(new ArrayList<>(TextParser.hashtags(caption)))
-				.mentions(new ArrayList<>(TextParser.mentions(caption)))
-				.keywords(new ArrayList<>(TextParser.keywords(caption)))
+				.hashtags(facets.hashtags())
+				.mentions(facets.mentions())
+				.keywords(facets.keywords())
 				.soundId(resolveSoundId(request, remixOf, identity))
 				.soundName(resolveSoundName(request, remixOf, identity))
 				.remixOfId(remixOf == null ? null : remixOf.getId())
-				.visibility(resolveVisibility(identity, request.visibility()))
+				.visibility(Visibilities.resolve(identity, request.visibility(), "shorts"))
 				.allowRemix(request.allowRemix() == null || request.allowRemix())
 				.commentsEnabled(request.commentsEnabled() == null || request.commentsEnabled())
-				.flagged(verdict.flagged())
-				.moderationScore(verdict.score())
-				.moderationReasons(new ArrayList<>(verdict.reasons()))
 				.build();
+		verdict.applyTo(clip);
 
 		Short saved = shortRepository.save(clip);
 		if (remixOf != null) {
@@ -113,19 +113,18 @@ public class ShortService {
 
 		if (request.caption() != null) {
 			ModerationVerdict verdict = moderationGate.check(request.caption());
+			TextParser.Facets facets = TextParser.facets(request.caption());
 			clip.setCaption(request.caption());
-			clip.setHashtags(new ArrayList<>(TextParser.hashtags(request.caption())));
-			clip.setMentions(new ArrayList<>(TextParser.mentions(request.caption())));
-			clip.setKeywords(new ArrayList<>(TextParser.keywords(request.caption())));
-			clip.setFlagged(verdict.flagged());
-			clip.setModerationScore(verdict.score());
-			clip.setModerationReasons(new ArrayList<>(verdict.reasons()));
+			clip.setHashtags(facets.hashtags());
+			clip.setMentions(facets.mentions());
+			clip.setKeywords(facets.keywords());
+			verdict.applyTo(clip);
 		}
 		if (request.thumbnailKey() != null) {
 			clip.setThumbnailKey(request.thumbnailKey());
 		}
 		if (request.visibility() != null) {
-			clip.setVisibility(resolveVisibility(identity, request.visibility()));
+			clip.setVisibility(Visibilities.resolve(identity, request.visibility(), "shorts"));
 		}
 		if (request.allowRemix() != null) {
 			clip.setAllowRemix(request.allowRemix());
@@ -162,7 +161,7 @@ public class ShortService {
 	 */
 	public PageResponse<ShortResponse> feed(IdentityContext identity, Pageable pageable) {
 		List<String> seen = watchHistoryService.seenContentIds(identity.userId(), ContentType.SHORT);
-		Pageable ranked = withSort(pageable, Sort.by(Sort.Direction.DESC, "engagementScore", "createdAt"));
+		Pageable ranked = Pageables.resort(pageable, Sort.by(Sort.Direction.DESC, "engagementScore", "createdAt"));
 		Page<Short> page = shortRepository.findFeed(seen.isEmpty() ? List.of("") : seen, ranked);
 		if (page.isEmpty() && !seen.isEmpty()) {
 			// Everything has been seen — start the rotation over rather than show an empty feed.
@@ -173,7 +172,7 @@ public class ShortService {
 
 	public PageResponse<ShortResponse> trending(IdentityContext identity, Pageable pageable) {
 		Instant since = Instant.now().minus(TRENDING_WINDOW_HOURS, ChronoUnit.HOURS);
-		Pageable ranked = withSort(pageable, Sort.by(Sort.Direction.DESC, "engagementScore", "viewCount"));
+		Pageable ranked = Pageables.resort(pageable, Sort.by(Sort.Direction.DESC, "engagementScore", "viewCount"));
 		return toPage(identity, shortRepository.findTrending(since, ranked));
 	}
 
@@ -335,19 +334,6 @@ public class ShortService {
 			return remixOf.getSoundName();
 		}
 		return "Original sound - " + identity.displayHandle();
-	}
-
-	private Visibility resolveVisibility(IdentityContext identity, Visibility requested) {
-		Visibility visibility = requested == null ? Visibility.PUBLIC : requested;
-		if (visibility == Visibility.FOLLOWERS && identity.mode() == IdentityMode.ANONYMOUS) {
-			throw new BusinessException(HttpStatus.BAD_REQUEST, "INVALID_VISIBILITY",
-					"Anonymous shorts cannot be limited to followers");
-		}
-		return visibility;
-	}
-
-	private Pageable withSort(Pageable pageable, Sort sort) {
-		return org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
 	}
 
 	private PageResponse<ShortResponse> toPage(IdentityContext identity, Page<Short> page) {

@@ -3,7 +3,6 @@ package com.anvorax.config;
 import com.anvorax.common.model.Author;
 import com.anvorax.common.model.MediaItem;
 import com.anvorax.common.model.Visibility;
-import com.anvorax.identity.model.IdentityMode;
 import com.anvorax.post.entity.Post;
 import com.anvorax.post.repository.PostRepository;
 import com.anvorax.shorts.entity.Short;
@@ -11,6 +10,7 @@ import com.anvorax.shorts.repository.ShortRepository;
 import com.anvorax.user.entity.Role;
 import com.anvorax.user.entity.User;
 import com.anvorax.user.entity.UserStatus;
+import com.anvorax.user.mapper.UserAuthors;
 import com.anvorax.user.repository.RoleRepository;
 import com.anvorax.user.repository.UserRepository;
 import com.anvorax.video.entity.Video;
@@ -122,13 +122,7 @@ public class StorageMediaImporter implements ApplicationRunner {
             Files.copy(src, dest, StandardCopyOption.REPLACE_EXISTING);
 
             User author = users.get((i) % users.size());
-            Author a = Author.builder()
-                    .actorId(author.getId().toString())
-                    .mode(IdentityMode.PUBLIC)
-                    .handle(author.getUsername())
-                    .displayName(author.getDisplayName())
-                    .avatarUrl(author.getAvatarUrl())
-                    .build();
+            Author a = UserAuthors.of(author);
 
             if ("video".equals(kind)) {
                 vCount++;
