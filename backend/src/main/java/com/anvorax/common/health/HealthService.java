@@ -5,6 +5,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
+import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -22,6 +23,7 @@ import javax.sql.DataSource;
  * it reports health for a database the app is not talking to.
  */
 @Service
+@Slf4j
 public class HealthService {
 
 	private final DataSource dataSource;
@@ -44,7 +46,8 @@ public class HealthService {
 			}
 			return DatabaseStatus.down("PostgreSQL", "Query did not return expected result");
 		} catch (Exception ex) {
-			return DatabaseStatus.down("PostgreSQL", ex.getMessage());
+			log.warn("PostgreSQL health check failed", ex);
+			return DatabaseStatus.down("PostgreSQL", reasonOf(ex));
 		} finally {
 			DataSourceUtils.releaseConnection(connection, dataSource);
 		}
@@ -59,8 +62,14 @@ public class HealthService {
 			}
 			return DatabaseStatus.down("MongoDB", "Ping command did not return ok=1");
 		} catch (Exception ex) {
-			return DatabaseStatus.down("MongoDB", ex.getMessage());
+			log.warn("MongoDB health check failed", ex);
+			return DatabaseStatus.down("MongoDB", reasonOf(ex));
 		}
+	}
+
+	/** Plenty of driver failures carry no message; the type is better than {@code null}. */
+	private static String reasonOf(Exception ex) {
+		return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
 	}
 
 	public DatabaseHealthReport checkAll() {

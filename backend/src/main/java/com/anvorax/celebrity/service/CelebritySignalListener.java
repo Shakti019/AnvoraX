@@ -85,7 +85,7 @@ public class CelebritySignalListener {
 					.occurredAt(Instant.now())
 					.build());
 		} catch (RuntimeException ex) {
-			log.warn("Could not record {} signal for {}: {}", signal, ownerActorId, ex.toString());
+			log.warn("Could not record {} signal for {}", signal, ownerActorId, ex);
 		}
 	}
 }

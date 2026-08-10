@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, tokens } from "./api";
+import { ApiError, api, tokens } from "./api";
+import { reportError } from "./errors";
 import type { IdentityMode, IdentityOverview, MeResponse } from "./types";
 
 type SessionState = {
@@ -38,11 +39,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMode(current.mode);
       // Failing to load the overview must not sign the user out — the anonymous
       // face is lazily created and simply may not exist yet.
-      api.identityOverview().then(setIdentity).catch(() => setIdentity(null));
-    } catch {
-      tokens.clear();
-      setMe(null);
-      setIdentity(null);
+      api.identityOverview().then(setIdentity).catch((cause) => {
+        reportError("identity overview", cause);
+        setIdentity(null);
+      });
+    } catch (cause) {
+      // Only the server saying "this token is no good" ends the session. A
+      // dropped connection or a 500 must leave the credentials alone, or a
+      // thirty-second backend hiccup logs everybody out.
+      const rejected = cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
+      reportError("session load", cause);
+      if (rejected) {
+        tokens.clear();
+        setMe(null);
+        setIdentity(null);
+      }
     } finally {
       setReady(true);
     }
@@ -78,7 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const refresh = tokens.refresh();
     if (refresh) {
       // Best-effort: a failed revoke must not trap the user in a signed-in shell.
-      await api.logout(refresh).catch(() => undefined);
+      await api.logout(refresh).catch((cause) => reportError("refresh token revoke", cause));
     }
     tokens.clear();
     setMe(null);

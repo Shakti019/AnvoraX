@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeleteButton } from "@/components/owner-actions";
 import { Shell } from "@/components/shell";
-import { AuthorChip, Button, Empty, Loading, Tabs } from "@/components/ui";
+import { Alert, AuthorChip, Button, Empty, Loading, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { compact } from "@/lib/format";
 import type { ShortResponse } from "@/lib/types";
 
@@ -15,10 +16,12 @@ export default function ShortsPage() {
   const [clips, setClips] = useState<ShortResponse[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const load = useCallback(async (which: Surface) => {
     setLoading(true);
+    setError(null);
     setIndex(0);
     try {
       const result =
@@ -28,8 +31,10 @@ export default function ShortsPage() {
             ? await api.shortsFollowing()
             : await api.shortsFeed();
       setClips(result.content);
-    } catch {
+    } catch (cause) {
+      reportError(`shorts ${which}`, cause);
       setClips([]);
+      setError(messageOf(cause, "Could not load shorts."));
     } finally {
       setLoading(false);
     }
@@ -45,7 +50,7 @@ export default function ShortsPage() {
   // repeats, but sending one request is what keeps the ranking signal honest.
   useEffect(() => {
     if (!current) return;
-    api.recordShortView(current.id, false, 0).catch(() => undefined);
+    api.recordShortView(current.id, false, 0).catch((cause) => reportError("record short view", cause));
   }, [current?.id]);
 
   const advance = (delta: number) => {
@@ -56,7 +61,9 @@ export default function ShortsPage() {
     // Report completion when the viewer watched most of it — the strongest
     // positive signal the ranking formula has.
     if (clip && element && element.duration > 0 && element.currentTime / element.duration > 0.8) {
-      api.recordShortView(clip.id, true, Math.floor(element.currentTime)).catch(() => undefined);
+      api
+        .recordShortView(clip.id, true, Math.floor(element.currentTime))
+        .catch((cause) => reportError("record short completion", cause));
     }
     setIndex(next);
   };
@@ -68,20 +75,30 @@ export default function ShortsPage() {
       const liked = !current.liked;
       updated[index] = { ...current, liked, likeCount: current.likeCount + (liked ? 1 : -1) };
       setClips(updated);
-      await (liked ? api.like("SHORT", current.id) : api.clearReaction("SHORT", current.id)).catch(() =>
-        setClips(clips),
-      );
+      await (liked ? api.like("SHORT", current.id) : api.clearReaction("SHORT", current.id)).catch((cause) => {
+        reportError("short reaction", cause);
+        setClips(clips);
+        setError(messageOf(cause, "That reaction did not stick."));
+      });
     } else if (kind === "bookmark") {
       const bookmarked = !current.bookmarked;
       updated[index] = { ...current, bookmarked };
       setClips(updated);
-      await (bookmarked ? api.bookmark("SHORT", current.id) : api.removeBookmark("SHORT", current.id)).catch(() =>
-        setClips(clips),
+      await (bookmarked ? api.bookmark("SHORT", current.id) : api.removeBookmark("SHORT", current.id)).catch(
+        (cause) => {
+          reportError("short bookmark", cause);
+          setClips(clips);
+          setError(messageOf(cause, "That bookmark did not save."));
+        },
       );
     } else {
       updated[index] = { ...current, shareCount: current.shareCount + 1 };
       setClips(updated);
-      await api.shareShort(current.id).catch(() => setClips(clips));
+      await api.shareShort(current.id).catch((cause) => {
+        reportError("share short", cause);
+        setClips(clips);
+        setError(messageOf(cause, "Could not share that clip."));
+      });
     }
   };
 
@@ -97,6 +114,7 @@ export default function ShortsPage() {
         onChange={setSurface}
       />
 
+      {error ? <Alert>{error}</Alert> : null}
       {loading ? <Loading rows={2} /> : null}
 
       {!loading && !current ? (

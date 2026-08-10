@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
-import { Avatar, Button, Empty, Loading, Tabs } from "@/components/ui";
+import { Alert, Avatar, Button, Empty, Loading, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import type { NotificationItem, NotificationPreferences } from "@/lib/types";
 
@@ -23,10 +24,19 @@ export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setError(null);
     if (tab === "settings") {
-      api.notificationPreferences().then(setPrefs).catch(() => setPrefs(null));
+      api
+        .notificationPreferences()
+        .then(setPrefs)
+        .catch((cause) => {
+          reportError("notification preferences", cause);
+          setPrefs(null);
+          setError(messageOf(cause, "Could not load your preferences."));
+        });
       setLoading(false);
       return;
     }
@@ -34,31 +44,66 @@ export default function NotificationsPage() {
     api
       .notifications(0, tab === "unread")
       .then((result) => setItems(result.content))
-      .catch(() => setItems([]))
+      .catch((cause) => {
+        reportError("notifications", cause);
+        setItems([]);
+        setError(messageOf(cause, "Could not load your notifications."));
+      })
       .finally(() => setLoading(false));
   }, [tab]);
 
+  /**
+   * Every write here is applied to the screen first. That is only honest while
+   * a rejected write is put back — otherwise the row stays read, or stays
+   * deleted, until a reload contradicts it.
+   */
   const markRead = async (item: NotificationItem) => {
     if (item.read) return;
+    const previous = items;
     setItems((existing) => existing.map((row) => (row.id === item.id ? { ...row, read: true } : row)));
-    await api.markNotificationRead(item.id).catch(() => undefined);
+    try {
+      await api.markNotificationRead(item.id);
+    } catch (cause) {
+      reportError("mark notification read", cause);
+      setItems(previous);
+    }
   };
 
   const markAll = async () => {
+    const previous = items;
     setItems((existing) => existing.map((row) => ({ ...row, read: true })));
-    await api.markAllNotificationsRead().catch(() => undefined);
+    try {
+      await api.markAllNotificationsRead();
+    } catch (cause) {
+      reportError("mark all notifications read", cause);
+      setItems(previous);
+      setError(messageOf(cause, "Could not mark everything as read."));
+    }
   };
 
   const remove = async (id: string) => {
+    const previous = items;
     setItems((existing) => existing.filter((row) => row.id !== id));
-    await api.deleteNotification(id).catch(() => undefined);
+    try {
+      await api.deleteNotification(id);
+    } catch (cause) {
+      reportError("delete notification", cause);
+      setItems(previous);
+      setError(messageOf(cause, "Could not dismiss that notification."));
+    }
   };
 
   const togglePref = async (key: keyof NotificationPreferences) => {
     if (!prefs) return;
     const next = { ...prefs, [key]: !prefs[key] };
     setPrefs(next);
-    await api.updateNotificationPreferences({ [key]: next[key] }).catch(() => setPrefs(prefs));
+    try {
+      await api.updateNotificationPreferences({ [key]: next[key] });
+    } catch (cause) {
+      reportError("update notification preferences", cause);
+      setPrefs(prefs);
+      setError(messageOf(cause, "Could not save that preference."));
+    }
   };
 
   return (
@@ -80,6 +125,7 @@ export default function NotificationsPage() {
         ) : null}
       </div>
 
+      {error ? <Alert>{error}</Alert> : null}
       {loading ? <Loading rows={4} /> : null}
 
       {tab === "settings" ? (

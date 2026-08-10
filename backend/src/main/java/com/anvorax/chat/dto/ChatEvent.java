@@ -25,4 +25,12 @@ public record ChatEvent(String type, String conversationId, Object payload) {
 	public static ChatEvent read(String conversationId, String actorId) {
 		return new ChatEvent("READ", conversationId, actorId);
 	}
+
+	/** Sent back to the originating session only; a failed send is nobody else's business. */
+	public static ChatEvent error(String code, String message) {
+		return new ChatEvent("ERROR", null, new ErrorPayload(code, message));
+	}
+
+	public record ErrorPayload(String code, String message) {
+	}
 }

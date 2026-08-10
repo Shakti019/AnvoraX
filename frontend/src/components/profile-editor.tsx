@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import type { CreatorProfile } from "@/lib/types";
 import { Alert, Button } from "./ui";
 
@@ -72,7 +73,8 @@ export function ProfileEditor({
       onSaved(saved);
       onClose();
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Could not save. Check your connection.");
+      reportError("update profile", cause);
+      setError(messageOf(cause, "Could not save. Check your connection."));
     } finally {
       setBusy(false);
     }

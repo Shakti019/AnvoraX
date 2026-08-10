@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { compact, timeAgo } from "@/lib/format";
 import type { CommentResponse, MediaItem, PostResponse } from "@/lib/types";
 import { DeleteButton } from "./owner-actions";
-import { AuthorChip, Button } from "./ui";
+import { Alert, AuthorChip, Button } from "./ui";
 
 /** Renders #hashtags and @mentions as links without dangerouslySetInnerHTML. */
 function RichText({ text }: { text: string }) {
@@ -84,6 +85,7 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
   const [comments, setComments] = useState<CommentResponse[] | null>(null);
   const [commentText, setCommentText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // The counters move before the request resolves; a failure rolls the whole
   // card back, so a dropped request can never leave a wrong count on screen.
@@ -100,8 +102,10 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
     try {
       if (liked) await api.like("POST", state.id);
       else await api.clearReaction("POST", state.id);
-    } catch {
+    } catch (cause) {
+      reportError("post reaction", cause);
       setState(previous);
+      setError(messageOf(cause, "That reaction did not stick."));
     }
   };
 
@@ -112,8 +116,10 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
     try {
       if (bookmarked) await api.bookmark("POST", state.id);
       else await api.removeBookmark("POST", state.id);
-    } catch {
+    } catch (cause) {
+      reportError("post bookmark", cause);
       setState(previous);
+      setError(messageOf(cause, "That bookmark did not save."));
     }
   };
 
@@ -122,8 +128,15 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
       setComments(null);
       return;
     }
-    const result = await api.comments("POST", state.id).catch(() => null);
-    setComments(result?.content ?? []);
+    try {
+      const result = await api.comments("POST", state.id);
+      setComments(result.content);
+    } catch (cause) {
+      // An empty thread would read as "nobody has commented", which is a claim
+      // this request is in no position to make.
+      reportError("post comments", cause);
+      setError(messageOf(cause, "Could not load the comments."));
+    }
   };
 
   const addComment = async () => {
@@ -134,6 +147,11 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
       setComments([created, ...(comments ?? [])]);
       setState({ ...state, commentCount: state.commentCount + 1 });
       setCommentText("");
+    } catch (cause) {
+      // A rejected reply used to vanish silently — the box emptied and nothing
+      // appeared, which reads as the comment having been posted.
+      reportError("add comment", cause);
+      setError(messageOf(cause, "Could not post that reply."));
     } finally {
       setBusy(false);
     }
@@ -220,6 +238,8 @@ export function PostCard({ post, onRemoved }: { post: PostResponse; onRemoved?: 
           ◔ {compact(state.viewCount)}
         </span>
       </footer>
+
+      {error ? <Alert>{error}</Alert> : null}
 
       {comments ? (
         <div className="list" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>

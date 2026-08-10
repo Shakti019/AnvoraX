@@ -118,7 +118,7 @@ public class LocalStorageService implements StorageService {
 			}
 		} catch (IOException ex) {
 			throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_WRITE_FAILED",
-					"Could not store the uploaded file");
+					"Could not store the uploaded file", ex);
 		}
 		return key;
 	}
@@ -133,7 +133,7 @@ public class LocalStorageService implements StorageService {
 		try {
 			Files.deleteIfExists(resolveWithinRoot(key));
 		} catch (IOException ex) {
-			log.warn("Could not delete media {}: {}", key, ex.getMessage());
+			log.warn("Could not delete media {}", key, ex);
 		}
 	}
 

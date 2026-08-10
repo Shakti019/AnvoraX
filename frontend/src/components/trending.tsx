@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import type { SearchHit } from "@/lib/types";
 
@@ -50,7 +51,7 @@ export function Trending({ variant = "rail", limit = 8 }: { variant?: "rail" | "
       api
         .trending()
         .then((result) => live && setHits(result.trending.slice(0, limit)))
-        .catch(() => undefined)
+        .catch((cause) => reportError("trending", cause))
         .finally(() => live && setLoaded(true));
     void load();
     // Trending is a live ranking; a tab left open for an hour should not still

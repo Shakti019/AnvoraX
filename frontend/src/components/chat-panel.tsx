@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { ConversationCard, MessageCard } from "@/lib/types";
@@ -37,8 +38,12 @@ export function ChatPanel() {
       const result = await api.conversations();
       setThreads(result.content);
       setActiveId((current) => current ?? result.content[0]?.id ?? null);
-    } catch {
+    } catch (cause) {
+      // "No conversations yet" is a very different message from "we could not
+      // reach the server", and only one of them invites the user to start one.
+      reportError("conversations", cause);
       setThreads([]);
+      setError(messageOf(cause, "Could not load your conversations."));
     } finally {
       setLoading(false);
     }
@@ -49,8 +54,15 @@ export function ChatPanel() {
   }, [loadThreads]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    const result = await api.messages(conversationId).catch(() => null);
-    if (!result) return;
+    let result;
+    try {
+      result = await api.messages(conversationId);
+    } catch (cause) {
+      // The transcript on screen stays as it is: a failed poll must not blank
+      // out messages the user is reading.
+      reportError("conversation messages", cause);
+      return;
+    }
     // The API returns newest-first for cursor paging; the transcript reads oldest-first.
     setMessages([...result.content].reverse());
   }, []);
@@ -58,7 +70,7 @@ export function ChatPanel() {
   useEffect(() => {
     if (!activeId) return;
     void loadMessages(activeId);
-    api.markConversationRead(activeId).catch(() => undefined);
+    api.markConversationRead(activeId).catch((cause) => reportError("mark conversation read", cause));
     setThreads((existing) =>
       existing.map((thread) => (thread.id === activeId ? { ...thread, unreadCount: 0 } : thread)),
     );
@@ -85,8 +97,9 @@ export function ChatPanel() {
       const sent = await api.sendMessage(activeId, { text: body });
       setMessages((existing) => [...existing, sent]);
     } catch (cause) {
+      reportError("send message", cause);
       setText(body);
-      setError(cause instanceof Error ? cause.message : "Message failed to send");
+      setError(messageOf(cause, "Message failed to send"));
     }
   };
 
@@ -103,7 +116,8 @@ export function ChatPanel() {
       setThreads((existing) => [created, ...existing.filter((thread) => thread.id !== created.id)]);
       setActiveId(created.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not start that conversation");
+      reportError("create conversation", cause);
+      setError(messageOf(cause, "Could not start that conversation"));
     }
   };
 

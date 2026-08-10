@@ -72,7 +72,7 @@ public class StorageMediaImporter implements ApplicationRunner {
         try {
             entries = objectMapper.readValue(manifest.toFile(), new TypeReference<>() {});
         } catch (IOException ex) {
-            log.error("Could not read manifest: {}", ex.getMessage());
+            log.error("Could not read manifest", ex);
             return;
         }
 

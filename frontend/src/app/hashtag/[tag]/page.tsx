@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { PostCard } from "@/components/post-card";
 import { Shell } from "@/components/shell";
-import { Button, Empty, Loading } from "@/components/ui";
+import { Alert, Button, Empty, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import type { PostResponse } from "@/lib/types";
 
 export default function HashtagPage() {
@@ -15,21 +16,30 @@ export default function HashtagPage() {
   const [page, setPage] = useState(0);
   const [last, setLast] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     api
       .postsByHashtag(tag, page)
       .then((result) => {
         setPosts((existing) => (page === 0 ? result.content : [...existing, ...result.content]));
         setLast(result.last);
       })
-      .catch(() => setPosts([]))
+      .catch((cause) => {
+        // A failed second page must not discard the first: only the initial
+        // load has nothing worth keeping on screen.
+        reportError("posts by hashtag", cause);
+        if (page === 0) setPosts([]);
+        setError(messageOf(cause, "Could not load these posts."));
+      })
       .finally(() => setLoading(false));
   }, [tag, page]);
 
   return (
     <Shell title={`#${tag}`} subtitle="Every public post carrying this tag, newest first.">
+      {error ? <Alert>{error}</Alert> : null}
       {loading && page === 0 ? <Loading rows={3} /> : null}
 
       {posts.map((post) => (
@@ -46,7 +56,7 @@ export default function HashtagPage() {
         </Button>
       ) : null}
 
-      {!loading && posts.length === 0 ? (
+      {!loading && !error && posts.length === 0 ? (
         <div className="panel">
           <Empty glyph="#" title={`Nothing tagged #${tag}`} hint="Be the first to post with this hashtag." />
         </div>

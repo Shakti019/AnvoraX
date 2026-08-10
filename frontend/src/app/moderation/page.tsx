@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Button, Empty, Loading, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import type { ReportCard } from "@/lib/types";
 
@@ -27,7 +28,12 @@ export default function ModerationPage() {
     api
       .reviewQueue()
       .then((result) => setReports(result.content))
-      .catch(() => setReports([]))
+      .catch((cause) => {
+        // An empty queue means "nothing to moderate"; a failed fetch does not.
+        reportError("review queue", cause);
+        setReports([]);
+        setError(messageOf(cause, "Could not load the review queue."));
+      })
       .finally(() => setLoading(false));
   }, [tab]);
 
@@ -38,7 +44,8 @@ export default function ModerationPage() {
       setReports((existing) => existing.filter((row) => row.id !== updated.id));
       setMessage(`Report ${report.id.slice(0, 8)} resolved as ${decision.toLowerCase().replace("_", " ")}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not resolve that report");
+      reportError("resolve report", cause);
+      setError(messageOf(cause, "Could not resolve that report"));
     }
   };
 
@@ -52,7 +59,8 @@ export default function ModerationPage() {
       });
       setRevealed(result);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "De-anonymization refused");
+      reportError("de-anonymize", cause);
+      setError(messageOf(cause, "De-anonymization refused"));
     }
   };
 

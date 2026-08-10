@@ -5,6 +5,7 @@
  * so a 400 MB clip that would be rejected by the server never leaves the
  * machine, and an edited photo is re-encoded once rather than round-tripped.
  */
+import { reportError } from "./errors";
 
 export type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "FILE";
 
@@ -153,9 +154,11 @@ export async function renderEdits(file: File, edits: Edits): Promise<File> {
 
     const name = file.name.replace(/\.[^.]+$/, "") + (type === "image/png" ? ".png" : ".jpg");
     return new File([blob], name, { type });
-  } catch {
+  } catch (cause) {
     // An unreadable image is the server's problem to report, not a reason to
-    // silently drop the user's file.
+    // silently drop the user's file — but a canvas that cannot render it is
+    // also why the uploaded photo will not carry the edits.
+    reportError("render image edits", cause);
     return file;
   } finally {
     URL.revokeObjectURL(url);

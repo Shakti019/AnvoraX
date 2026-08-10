@@ -146,7 +146,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		            // try to locate a thumbnail in the seed thumbs folder next to videos
 		            thumbKey = storeSeedFile(seedVideos.get(i), "thumb");
 		        } catch (Exception ex) {
-		            log.warn("Failed importing seed video {}: {}", seedVideos.get(i), ex.getMessage());
+		            log.warn("Failed importing seed video {}", seedVideos.get(i), ex);
 		        }
 		    }
 		    videos.add(Video.builder()
@@ -189,7 +189,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 		            videoKey = storeSeedFile(seedShorts.get(i), "short");
 		            thumbKey = storeSeedFile(seedShorts.get(i), "short-thumb");
 		        } catch (Exception ex) {
-		            log.warn("Failed importing seed short {}: {}", seedShorts.get(i), ex.getMessage());
+		            log.warn("Failed importing seed short {}", seedShorts.get(i), ex);
 		        }
 		    }
 		    shorts.add(Short.builder()
@@ -239,7 +239,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 						key = storeSeedFile(image, "media");
 						url = publicBaseUrl + "/" + key;
 					} catch (Exception ex) {
-						log.warn("Failed importing seed image {}: {}", image, ex.getMessage());
+						log.warn("Failed importing seed image {}", image, ex);
 					}
 				}
 				media.add(MediaItem.builder()
@@ -282,6 +282,11 @@ public class DemoDataSeeder implements ApplicationRunner {
 	}
 
 		private List<Path> listSeedFiles(String subdir) {
+			// No configured seed directory simply means there is nothing to import;
+			// it must not abort seeding with a NullPointerException.
+			if (seedDir == null || seedDir.isBlank()) {
+				return List.of();
+			}
 			Path dir = Path.of(seedDir).resolve(subdir);
 			if (!Files.exists(dir) || !Files.isDirectory(dir)) {
 				return List.of();
@@ -289,7 +294,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 			try (Stream<Path> stream = Files.list(dir)) {
 				return stream.filter(Files::isRegularFile).sorted().collect(Collectors.toList());
 			} catch (IOException e) {
-				log.warn("Could not list seed files in {}: {}", dir, e.getMessage());
+				log.warn("Could not list seed files in {}", dir, e);
 				return List.of();
 			}
 		}

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Shell } from "@/components/shell";
-import { Button, Empty, Loading } from "@/components/ui";
+import { Alert, Button, Empty, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
 import type { SearchHit } from "@/lib/types";
 
@@ -63,21 +64,33 @@ function SearchView() {
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [trending, setTrending] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
       .trending()
       .then((result) => setTrending(result.trending))
-      .catch(() => setTrending([]));
+      .catch((cause) => {
+        // Side rail only — the search box still works without suggestions.
+        reportError("trending", cause);
+        setTrending([]);
+      });
   }, []);
 
   const search = useCallback((term: string) => {
     if (!term.trim()) return;
     setLoading(true);
+    setError(null);
     api
       .search(term.trim())
       .then((result) => setHits(result.hits))
-      .catch(() => setHits([]))
+      .catch((cause) => {
+        // "No matches" is a claim about the index. A failed search has not
+        // earned the right to make it.
+        reportError("search", cause);
+        setHits(null);
+        setError(messageOf(cause, "Search is unavailable right now."));
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -134,6 +147,7 @@ function SearchView() {
         </Button>
       </form>
 
+      {error ? <Alert>{error}</Alert> : null}
       {loading ? <Loading rows={4} /> : null}
 
       {hits !== null && !loading ? (
@@ -150,7 +164,7 @@ function SearchView() {
         )
       ) : null}
 
-      {hits === null && !loading ? (
+      {hits === null && !loading && !error ? (
         <div className="panel">
           <Empty glyph="⌕" title="Search everything" hint="Handles, captions, titles, hashtags and communities." />
         </div>

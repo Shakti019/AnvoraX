@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Empty, Loading, Stat } from "@/components/ui";
 import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { compact, timeAgo } from "@/lib/format";
 import type { Dashboard } from "@/lib/types";
 
@@ -17,7 +18,10 @@ export default function AdminPage() {
     api
       .dashboard()
       .then(setDashboard)
-      .catch((cause) => setError(cause instanceof Error ? cause.message : "Dashboard unavailable"))
+      .catch((cause) => {
+        reportError("admin dashboard", cause);
+        setError(messageOf(cause, "Dashboard unavailable"));
+      })
       .finally(() => setLoading(false));
   }, []);
 

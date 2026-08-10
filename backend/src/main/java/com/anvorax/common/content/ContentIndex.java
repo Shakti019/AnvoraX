@@ -56,7 +56,7 @@ public class ContentIndex {
 			return ContentType.valueOf(raw.toUpperCase(Locale.ROOT));
 		} catch (IllegalArgumentException | NullPointerException ex) {
 			throw new BusinessException(HttpStatus.BAD_REQUEST, "UNKNOWN_CONTENT_TYPE",
-					"Unknown content type: " + raw);
+					"Unknown content type: " + raw, ex);
 		}
 	}
 

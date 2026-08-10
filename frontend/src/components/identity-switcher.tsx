@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { messageOf, reportError } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { Avatar } from "./ui";
 import type { IdentityMode } from "@/lib/types";
@@ -24,7 +25,8 @@ export function IdentitySwitcher() {
     try {
       await switchMode(next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not switch identity");
+      reportError("switch identity", cause);
+      setError(messageOf(cause, "Could not switch identity"));
     } finally {
       setBusy(false);
     }

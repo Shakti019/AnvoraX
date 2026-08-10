@@ -52,7 +52,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 				authentication.setDetails(identity);
 				SecurityContextHolder.getContext().setAuthentication(authentication);
 			} catch (UsernameNotFoundException | IllegalArgumentException ex) {
-				logger.debug("Token referenced an unusable principal: " + ex.getMessage());
+				logger.debug("Token referenced an unusable principal", ex);
 			}
 		});
 

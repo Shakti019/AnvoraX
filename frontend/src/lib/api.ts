@@ -82,8 +82,15 @@ export class ApiError extends Error {
   code: string;
   fieldErrors: Record<string, string>;
 
-  constructor(status: number, code: string, message: string, fieldErrors: Record<string, string> = {}) {
-    super(message);
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fieldErrors: Record<string, string> = {},
+    cause?: unknown,
+  ) {
+    super(message, { cause });
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.fieldErrors = fieldErrors;
@@ -100,16 +107,27 @@ async function runRefresh(): Promise<boolean> {
   const refreshToken = tokens.refresh();
   if (!refreshToken) return false;
 
-  const response = await fetch(`${BASE_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch {
+    // An unreachable server says nothing about whether the token is still
+    // valid, so it must not cost the user their session.
+    return false;
+  }
   if (!response.ok) {
     tokens.clear();
     return false;
   }
-  const envelope = (await response.json()) as ApiEnvelope<AuthResponse>;
+  const envelope = (await response.json().catch(() => null)) as ApiEnvelope<AuthResponse> | null;
+  if (!envelope?.data?.accessToken) {
+    tokens.clear();
+    return false;
+  }
   tokens.set(envelope.data.accessToken, envelope.data.refreshToken, envelope.data.mode);
   return true;
 }
@@ -135,11 +153,20 @@ async function send(path: string, options: RequestOptions, retry: boolean): Prom
     ...((options.headers as Record<string, string>) ?? {}),
   };
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-    body: isForm ? (options.body as FormData) : options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers,
+      body: isForm ? (options.body as FormData) : options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (cause) {
+    // fetch rejects with a bare TypeError for a dropped connection, a CORS
+    // refusal or a server that is not running. Callers branch on ApiError, so a
+    // transport failure has to arrive as one rather than as an unrecognised
+    // throw that every catch block reports as "something went wrong".
+    throw new ApiError(0, "NETWORK_ERROR", "Could not reach the server. Check your connection.", {}, cause);
+  }
 
   // A 401 on an authenticated call means the 15-minute access token aged out;
   // swap it for a fresh one and replay the request exactly once.
@@ -166,6 +193,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       error?.message ?? `Request failed with status ${response.status}`,
       error?.fieldErrors ?? {},
     );
+  }
+  // A 2xx that is not the documented envelope — an HTML error page from a proxy,
+  // a truncated body — would otherwise be read as `undefined.data` and blamed on
+  // the component that asked for the data. `data` itself is absent on void
+  // endpoints, so `success` is what identifies an envelope.
+  if (payload === null || typeof payload !== "object" || !("success" in payload)) {
+    throw new ApiError(response.status, "MALFORMED_RESPONSE", "The server returned an unreadable response");
   }
   return (payload as ApiEnvelope<T>).data;
 }

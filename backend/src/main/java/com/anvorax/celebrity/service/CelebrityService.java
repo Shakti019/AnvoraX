@@ -59,7 +59,7 @@ public class CelebrityService {
 		try {
 			refresh();
 		} catch (RuntimeException ex) {
-			log.warn("Celebrity refresh failed, serving the previous board: {}", ex.toString());
+			log.warn("Celebrity refresh failed, serving the previous board", ex);
 		}
 	}
 

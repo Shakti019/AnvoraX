@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
+import { reportError } from "@/lib/errors";
 import { compact, duration, timeAgo } from "@/lib/format";
 import type { PostResponse, ShortResponse, VideoResponse } from "@/lib/types";
 import { DeleteButton } from "./owner-actions";
@@ -241,7 +242,8 @@ export function FeedLightbox({
   }, [onClose]);
 
   useEffect(() => {
-    if (item.kind === "video") api.recordVideoView(item.video.id).catch(() => undefined);
+    if (item.kind === "video")
+      api.recordVideoView(item.video.id).catch((cause) => reportError("record video view", cause));
   }, [item]);
 
   const nextItems = recommendations.filter((entry) => entry.id !== item.id).slice(0, 8);
@@ -274,7 +276,9 @@ export function FeedLightbox({
                     const seconds = Math.floor(event.currentTarget.currentTime);
                     // A resume point every ten seconds, not every frame.
                     if (seconds > 0 && seconds % 10 === 0) {
-                      api.saveProgress(item.video.id, seconds).catch(() => undefined);
+                      api
+                        .saveProgress(item.video.id, seconds)
+                        .catch((cause) => reportError("save playback progress", cause));
                     }
                   }}
                 />
@@ -292,7 +296,9 @@ export function FeedLightbox({
                   <Button
                     variant={item.video.liked ? "primary" : "ghost"}
                     small
-                    onClick={() => void api.like("VIDEO", item.video.id).catch(() => undefined)}
+                    onClick={() =>
+                      void api.like("VIDEO", item.video.id).catch((cause) => reportError("video like", cause))
+                    }
                   >
                     ♥ {compact(item.video.likeCount)}
                   </Button>

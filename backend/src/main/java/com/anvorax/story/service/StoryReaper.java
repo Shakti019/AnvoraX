@@ -30,7 +30,7 @@ public class StoryReaper {
 			}
 		} catch (RuntimeException ex) {
 			// A failed sweep must not kill the scheduler thread; the next tick retries.
-			log.warn("Story reap failed: {}", ex.getMessage());
+			log.warn("Story reap failed", ex);
 		}
 	}
 }

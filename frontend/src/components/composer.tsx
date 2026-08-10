@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { messageOf, reportError } from "@/lib/errors";
 import { formatBytes, kindOf } from "@/lib/media";
 import { useSession } from "@/lib/session";
 import type { PostResponse, UploadLimits, Visibility } from "@/lib/types";
@@ -31,7 +32,7 @@ export function Composer({ onPosted }: { onPosted: (post: PostResponse) => void 
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.uploadLimits().then(setLimits).catch(() => undefined);
+    api.uploadLimits().then(setLimits).catch((cause) => reportError("upload limits", cause));
   }, []);
 
   const attach = async (files: FileList | null) => {
@@ -73,7 +74,8 @@ export function Composer({ onPosted }: { onPosted: (post: PostResponse) => void 
         })),
       ]);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Upload failed");
+      reportError("media upload", cause);
+      setError(messageOf(cause, "Upload failed"));
     } finally {
       setBusy(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -95,7 +97,8 @@ export function Composer({ onPosted }: { onPosted: (post: PostResponse) => void 
       setAttachments([]);
     } catch (cause) {
       // The moderation gate answers 422 CONTENT_BLOCKED; surface its reason verbatim.
-      setError(cause instanceof ApiError ? cause.message : "Could not publish");
+      reportError("create post", cause);
+      setError(messageOf(cause, "Could not publish"));
     } finally {
       setBusy(false);
     }
