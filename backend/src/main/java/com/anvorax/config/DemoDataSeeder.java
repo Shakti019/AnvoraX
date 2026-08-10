@@ -282,6 +282,11 @@ public class DemoDataSeeder implements ApplicationRunner {
 	}
 
 		private List<Path> listSeedFiles(String subdir) {
+			// No configured seed directory simply means there is nothing to import;
+			// it must not abort seeding with a NullPointerException.
+			if (seedDir == null || seedDir.isBlank()) {
+				return List.of();
+			}
 			Path dir = Path.of(seedDir).resolve(subdir);
 			if (!Files.exists(dir) || !Files.isDirectory(dir)) {
 				return List.of();
